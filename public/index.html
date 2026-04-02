@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>ITARHM ERP</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    display: flex;
+    background: url("images/bg.jpeg") no-repeat center center fixed;
+    background-size: cover;
+}
+
+.sidebar {
+    width: 230px;
+    background: rgba(0,0,0,0.95);
+    color: white;
+    height: 100vh;
+    padding: 20px;
+}
+
+.menu-item {
+    padding: 12px;
+    cursor: pointer;
+}
+
+.menu-item:hover {
+    background: #333;
+}
+
+.main {
+    flex: 1;
+    padding: 40px;
+    background: rgba(255,255,255,0.85);
+}
+
+.card {
+    background: white;
+    padding: 15px;
+    border-radius: 10px;
+    width: 180px;
+    text-align: center;
+}
+
+input, select {
+    padding: 10px;
+    width: 250px;
+    margin-bottom: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+<h2>⚙ ITARHM</h2>
+
+<div class="menu-item" onclick="loadPage('dashboard')">Dashboard</div>
+<div class="menu-item" onclick="loadPage('service')">Service</div>
+<div class="menu-item" onclick="loadPage('lead')">Leads</div>
+<div class="menu-item" onclick="loadPage('search')">Search</div>
+</div>
+
+<div class="main" id="content"></div>
+
+<script>
+
+let chartInstance = null;
+
+window.onload = () => loadPage("dashboard");
+
+/* LOAD PAGE */
+function loadPage(page){
+
+let content = document.getElementById("content");
+
+/* DASHBOARD */
+if(page === "dashboard"){
+content.innerHTML = `
+<h1>🔥 DASHBOARD</h1>
+
+<input type="date" id="from">
+<input type="date" id="to">
+<button onclick="loadDashboard()">Filter</button>
+
+<br><br>
+
+<div style="display:flex; gap:20px; flex-wrap:wrap;">
+<div class="card">👥 Services<br><b id="cust">0</b></div>
+<div class="card">📞 Leads<br><b id="lead">0</b></div>
+<div class="card">🛠 Completed<br><b id="done">0</b></div>
+<div class="card">❌ Not Done<br><b id="notdone">0</b></div>
+</div>
+
+<br>
+
+<div style="width:300px;height:300px;margin:auto;">
+<canvas id="myChart"></canvas>
+</div>
+`;
+
+loadDashboard();
+}
+
+/* SERVICE */
+else if(page === "service"){
+content.innerHTML = `
+<h2>Service Entry</h2>
+
+<input id="name" placeholder="Name">
+<input id="serial" placeholder="Serial">
+<input id="issue" placeholder="Issue">
+<input id="tech" placeholder="Technician">
+
+<select id="status">
+<option value="Completed">Completed</option>
+<option value="Not Done">Not Done</option>
+</select>
+
+<button onclick="saveService()">Save</button>
+
+<h3>All Services</h3>
+<div id="serviceList"></div>
+`;
+
+loadServices();
+}
+
+/* LEADS */
+else if(page === "lead"){
+content.innerHTML = `
+<h2>Lead Entry</h2>
+
+<input id="lname" placeholder="Customer Name">
+<input id="lphone" placeholder="Phone Number">
+<input id="lquery" placeholder="Customer Query">
+<input id="lsource" placeholder="Lead Source">
+<input id="lattend" placeholder="Attended By">
+<input id="lsolution" placeholder="Solution Given">
+
+<button onclick="saveLead()">Save Lead</button>
+
+<h3>All Leads</h3>
+<div id="leadList"></div>
+`;
+
+loadLeads();
+}
+
+/* SEARCH */
+else if(page === "search"){
+content.innerHTML = `
+<h2>Search</h2>
+
+<input id="searchSerial">
+<button onclick="searchService()">Search</button>
+
+<div id="results"></div>
+`;
+}
+
+}
+
+/* DASHBOARD */
+async function loadDashboard(){
+
+const from = document.getElementById("from")?.value;
+const to = document.getElementById("to")?.value;
+
+const res = await fetch(`/dashboard?from=${from}&to=${to}`);
+const data = await res.json();
+
+document.getElementById("cust").innerText = data.services;
+document.getElementById("lead").innerText = data.leads;
+document.getElementById("done").innerText = data.completed;
+document.getElementById("notdone").innerText = data.notdone;
+
+if(chartInstance) chartInstance.destroy();
+
+chartInstance = new Chart(document.getElementById("myChart"), {
+type: "pie",
+data: {
+labels: ["Completed", "Not Done", "Leads"],
+datasets: [{
+data: [data.completed, data.notdone, data.leads],
+backgroundColor: ["green","red","blue"]
+}]
+},
+options: {
+responsive: true,
+maintainAspectRatio: false
+}
+});
+}
+
+/* SERVICE SAVE */
+async function saveService(){
+
+await fetch("/save-service", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body: JSON.stringify({
+name: name.value,
+serialNumber: serial.value,
+issue: issue.value,
+technician: tech.value,
+status: status.value
+})
+});
+
+alert("Saved");
+loadServices();
+}
+
+/* LOAD SERVICES */
+async function loadServices(){
+
+const res = await fetch("/all-services");
+const data = await res.json();
+
+let html = "";
+
+data.forEach(d=>{
+html += `<div>${d.name} - ${d.status}</div>`;
+});
+
+document.getElementById("serviceList").innerHTML = html;
+}
+
+/* SAVE LEAD */
+async function saveLead(){
+
+await fetch("/save-lead", {
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body: JSON.stringify({
+name: lname.value,
+phone: lphone.value,
+query: lquery.value,
+source: lsource.value,
+attendedBy: lattend.value,
+solution: lsolution.value
+})
+});
+
+alert("Lead Saved");
+loadLeads();
+}
+
+/* LOAD LEADS */
+async function loadLeads(){
+
+const res = await fetch("/all-leads");
+const data = await res.json();
+
+let html = "";
+
+data.forEach(d=>{
+html += `
+<div style="border:1px solid #ccc;padding:10px;margin:5px;">
+<b>${d.name}</b><br>
+${d.phone}<br>
+${d.query}<br>
+${d.source}<br>
+${d.attendedBy}<br>
+${d.solution}<br>
+${new Date(d.date).toLocaleString()}
+</div>
+`;
+});
+
+document.getElementById("leadList").innerHTML = html;
+}
+
+/* SEARCH */
+async function searchService(){
+
+const res = await fetch("/search/" + searchSerial.value);
+const data = await res.json();
+
+let html = "";
+
+data.forEach(d=>{
+html += `<div>${d.name} - ${d.status}</div>`;
+});
+
+results.innerHTML = html;
+}
+
+</script>
+
+</body>
+</html>
